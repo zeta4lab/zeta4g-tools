@@ -1,0 +1,210 @@
+syntax = "proto3";
+package zeta4g.ingest;
+
+// Provider-agnostic ingest API.
+// zeta4g-index prepares payloads; the server validates, stages, commits, and stores them.
+service IngestService {
+    rpc OpenIngestSession(OpenIngestSessionRequest) returns (OpenIngestSessionResponse);
+    rpc PutIngestBatch(PutIngestBatchRequest) returns (PutIngestBatchResponse);
+    rpc CommitIngestSession(CommitIngestSessionRequest) returns (CommitIngestSessionResponse);
+    rpc AbortIngestSession(AbortIngestSessionRequest) returns (AbortIngestSessionResponse);
+    rpc GetIngestSession(GetIngestSessionRequest) returns (IngestSessionResponse);
+    rpc ListIngestSessions(ListIngestSessionsRequest) returns (ListIngestSessionsResponse);
+}
+
+enum IngestMode {
+    INGEST_MODE_UNSPECIFIED = 0;
+    INGEST_MODE_UPSERT = 1;
+    INGEST_MODE_REPLACE_SOURCE = 2;
+    INGEST_MODE_DELETE_SOURCE = 3;
+}
+
+// IngestService only owns RAG-oriented bulk writes. GRAPH-only writes use
+// Cypher transactions and therefore are intentionally absent here.
+enum IngestProfile {
+    INGEST_PROFILE_UNSPECIFIED = 0;
+    INGEST_PROFILE_RAG = 1;
+    INGEST_PROFILE_GRAPH_RAG = 2;
+}
+
+enum IngestSessionStatus {
+    INGEST_SESSION_STATUS_UNSPECIFIED = 0;
+    INGEST_SESSION_STATUS_OPEN = 1;
+    INGEST_SESSION_STATUS_COMMITTING = 2;
+    INGEST_SESSION_STATUS_COMMITTED = 3;
+    INGEST_SESSION_STATUS_ABORTED = 4;
+    INGEST_SESSION_STATUS_FAILED = 5;
+}
+
+message OpenIngestSessionRequest {
+    string index_name = 1;
+    string source_id = 2;
+    optional string source_revision = 3;
+    IngestMode mode = 4;
+    string idempotency_key = 5;
+    optional uint64 expected_documents = 6;
+    optional uint64 expected_chunks = 7;
+    optional uint64 expected_fulltexts = 8;
+    optional uint64 expected_vectors = 9;
+    optional uint64 expected_graph_nodes = 10;
+    optional uint64 expected_graph_edges = 11;
+    optional uint64 expected_claims = 12;
+    optional uint64 expected_reports = 13;
+    optional string metadata_json = 14;
+    IngestProfile profile = 15;
+    string database = 16;
+}
+
+message OpenIngestSessionResponse {
+    IngestSession session = 1;
+}
+
+message PutIngestBatchRequest {
+    string session_id = 1;
+    string batch_id = 2;
+    string checksum = 3;
+    repeated DocumentPayload documents = 4;
+    repeated ChunkPayload chunks = 5;
+    repeated FulltextPayload fulltexts = 6;
+    repeated VectorPayload vectors = 7;
+    repeated GraphNodePayload graph_nodes = 8;
+    repeated GraphEdgePayload graph_edges = 9;
+    repeated ClaimPayload claims = 10;
+    repeated ReportPayload reports = 11;
+}
+
+message PutIngestBatchResponse {
+    string session_id = 1;
+    string batch_id = 2;
+    bool accepted = 3;
+    bool duplicate = 4;
+    optional string message = 5;
+}
+
+message CommitIngestSessionRequest {
+    string session_id = 1;
+}
+
+message CommitIngestSessionResponse {
+    IngestSession session = 1;
+}
+
+message AbortIngestSessionRequest {
+    string session_id = 1;
+    optional string reason = 2;
+}
+
+message AbortIngestSessionResponse {
+    IngestSession session = 1;
+}
+
+message GetIngestSessionRequest {
+    string session_id = 1;
+}
+
+message IngestSessionResponse {
+    IngestSession session = 1;
+}
+
+message ListIngestSessionsRequest {
+    optional string index_name = 1;
+    optional string source_id = 2;
+    optional IngestSessionStatus status = 3;
+    uint32 limit = 4;
+}
+
+message ListIngestSessionsResponse {
+    repeated IngestSession sessions = 1;
+}
+
+message IngestSession {
+    string session_id = 1;
+    string index_name = 2;
+    string source_id = 3;
+    optional string source_revision = 4;
+    IngestMode mode = 5;
+    IngestSessionStatus status = 6;
+    string idempotency_key = 7;
+    uint64 batches_accepted = 8;
+    uint64 batches_committed = 9;
+    uint64 documents_received = 10;
+    uint64 chunks_received = 11;
+    uint64 fulltexts_received = 12;
+    uint64 vectors_received = 13;
+    uint64 graph_nodes_received = 14;
+    uint64 graph_edges_received = 15;
+    uint64 claims_received = 16;
+    uint64 reports_received = 17;
+    optional string resume_cursor = 18;
+    optional string error_message = 19;
+    optional string metadata_json = 20;
+    IngestProfile profile = 21;
+    string database = 22;
+}
+
+message DocumentPayload {
+    string document_id = 1;
+    string source_id = 2;
+    string uri = 3;
+    optional string title = 4;
+    optional string metadata_json = 5;
+    string checksum = 6;
+}
+
+message ChunkPayload {
+    string chunk_id = 1;
+    string document_id = 2;
+    uint32 ordinal = 3;
+    string text = 4;
+    optional string metadata_json = 5;
+    string checksum = 6;
+}
+
+message FulltextPayload {
+    string chunk_id = 1;
+    string text = 2;
+    optional string language = 3;
+    optional string fields_json = 4;
+    optional string metadata_json = 5;
+}
+
+message VectorPayload {
+    string chunk_id = 1;
+    repeated float vector = 2;
+    uint32 dimension = 3;
+    string model_id = 4;
+    optional string metadata_json = 5;
+}
+
+message GraphNodePayload {
+    string node_id = 1;
+    repeated string labels = 2;
+    string properties_json = 3;
+}
+
+message GraphEdgePayload {
+    string edge_id = 1;
+    string from_node_id = 2;
+    string to_node_id = 3;
+    string edge_type = 4;
+    string properties_json = 5;
+}
+
+message ClaimPayload {
+    string claim_id = 1;
+    string chunk_id = 2;
+    string subject = 3;
+    string predicate = 4;
+    string object = 5;
+    float confidence = 6;
+    optional string metadata_json = 7;
+}
+
+message ReportPayload {
+    string report_id = 1;
+    string community_id = 2;
+    string title = 3;
+    string summary = 4;
+    repeated string findings = 5;
+    optional string metadata_json = 6;
+}

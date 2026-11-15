@@ -1,0 +1,78 @@
+# =============================================================================
+# Zeta4G CLI Common Library
+# =============================================================================
+#
+# 모든 에디션에서 공유하는 CLI 유틸리티
+#
+# - Admin/Shell/Ctl: edition-neutral client CLI logic
+
+[package]
+publish = false
+name = "zeta4g-cli"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+description = "Edition-neutral Zeta4G client CLI"
+license = "Apache-2.0"
+repository.workspace = true
+
+[features]
+default = []
+
+[dependencies]
+# 내부 크레이트
+zeta4g-common = { path = "../zeta4g-common" }
+zeta4g-bolt-client = { path = "../zeta4g-bolt-client" }
+zeta4g-cli-grpc = { path = "../zeta4g-cli-grpc" }
+zeta4g-credential = { path = "../zeta4g-credential" }
+zeta4g-server-lifecycle = { path = "../zeta4g-server-lifecycle" }
+zeta4g-authorization = { path = "../zeta4g-authorization" }
+zeta4g-transport-security = { path = "../zeta4g-transport-security" }
+zeta4g-audit = { path = "../zeta4g-audit" }
+zeta4g-data-protection = { path = "../zeta4g-data-protection" }
+
+# 비동기 런타임
+tokio.workspace = true
+tokio-stream.workspace = true
+futures.workspace = true
+
+# CLI
+clap.workspace = true
+clap_complete.workspace = true
+
+# 로깅
+log.workspace = true
+
+# 직렬화
+serde.workspace = true
+serde_json.workspace = true
+zeta4g-codec.workspace = true
+
+# 비동기 트레이트
+async-trait.workspace = true
+
+# 유틸리티
+dirs.workspace = true
+toml.workspace = true
+rand.workspace = true
+hex.workspace = true
+time.workspace = true
+
+# 시스템
+num_cpus.workspace = true
+libc.workspace = true
+
+# CLI 비밀번호 입력
+rpassword.workspace = true
+reqwest.workspace = true
+
+[dev-dependencies]
+tokio-test.workspace = true
+tempfile.workspace = true
+
+[[bin]]
+name = "z4g"
+path = "src/bin/z4g.rs"
+
+[lints]
+workspace = true

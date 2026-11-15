@@ -1,0 +1,37 @@
+[package]
+publish = false
+name = "zeta4g-transport-security"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+description = "Canonical TLS, trust and workload identity primitives for Zeta4G"
+license = "Apache-2.0"
+repository.workspace = true
+
+[dependencies]
+hex.workspace = true
+http.workspace = true
+hyper-util.workspace = true
+libc.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tonic.workspace = true
+tower.workspace = true
+url.workspace = true
+x509-parser.workspace = true
+zeroize.workspace = true
+zeta4g-common = { path = "../zeta4g-common" }
+
+[dev-dependencies]
+rcgen.workspace = true
+tempfile.workspace = true
+time.workspace = true
+
+[lints]
+workspace = true

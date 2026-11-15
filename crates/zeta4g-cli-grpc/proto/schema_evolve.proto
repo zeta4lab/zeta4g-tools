@@ -1,0 +1,254 @@
+syntax = "proto3";
+package zeta4g.schema_evolve;
+
+// =============================================================================
+// Schema Evolution Service (Standard+ Edition)
+// =============================================================================
+
+service SchemaEvolveService {
+    // Label operations
+    rpc SplitLabels(SplitLabelsRequest) returns (EvolutionResponse);
+    rpc MergeLabels(MergeLabelsRequest) returns (EvolutionResponse);
+
+    // Relation operations
+    rpc SplitRelations(SplitRelationsRequest) returns (EvolutionResponse);
+
+    // Property operations
+    rpc AddProperty(AddPropertyRequest) returns (EvolutionResponse);
+
+    // Preview (dry-run)
+    rpc Preview(PreviewRequest) returns (EvolutionResponse);
+}
+
+// =============================================================================
+// Common Types
+// =============================================================================
+
+message EvolutionResponse {
+    bool success = 1;
+    string operation = 2;               // operation type
+    MigrationStats stats = 3;
+    optional string message = 4;
+}
+
+message MigrationStats {
+    uint64 nodes_migrated = 1;
+    uint64 edges_migrated = 2;
+    uint64 nodes_skipped = 3;
+    uint64 edges_skipped = 4;
+    uint32 error_count = 5;
+    uint64 duration_ms = 6;
+}
+
+message MigrationOptions {
+    bool dry_run = 1;
+    bool fail_fast = 2;
+    uint32 batch_size = 3;
+}
+
+// =============================================================================
+// Node/Edge Data
+// =============================================================================
+
+message NodeData {
+    string id = 1;
+    repeated string labels = 2;
+    map<string, string> properties = 3;  // JSON-encoded values
+}
+
+message EdgeData {
+    string id = 1;
+    string source_id = 2;
+    string target_id = 3;
+    string rel_type = 4;
+    map<string, string> properties = 5;  // JSON-encoded values
+}
+
+// =============================================================================
+// Classification Rules
+// =============================================================================
+
+message ClassificationRule {
+    oneof rule {
+        ByPropertyRule by_property = 1;
+        ByPatternRule by_pattern = 2;
+        ByConditionRule by_condition = 3;
+    }
+}
+
+message ByPropertyRule {
+    string property = 1;
+    map<string, string> mappings = 2;   // value -> label
+    optional string default_label = 3;
+}
+
+message ByPatternRule {
+    string property = 1;
+    repeated PatternMapping patterns = 2;
+    optional string default_label = 3;
+}
+
+message PatternMapping {
+    string pattern = 1;                 // regex pattern
+    string label = 2;
+}
+
+message ByConditionRule {
+    repeated ConditionMapping conditions = 1;
+    optional string default_label = 2;
+}
+
+message ConditionMapping {
+    FilterCondition condition = 1;
+    string label = 2;
+}
+
+// =============================================================================
+// Filter Conditions
+// =============================================================================
+
+message FilterCondition {
+    oneof condition {
+        string property_exists = 1;
+        PropertyEquals property_equals = 2;
+        PropertyIn property_in = 3;
+        PropertyMatches property_matches = 4;
+        string has_label = 5;
+        AndCondition and = 6;
+        OrCondition or = 7;
+        NotCondition not = 8;
+        bool always_true = 9;
+        bool always_false = 10;
+    }
+}
+
+message PropertyEquals {
+    string property = 1;
+    string value = 2;                   // JSON-encoded value
+}
+
+message PropertyIn {
+    string property = 1;
+    repeated string values = 2;         // JSON-encoded values
+}
+
+message PropertyMatches {
+    string property = 1;
+    string pattern = 2;
+}
+
+message AndCondition {
+    repeated FilterCondition conditions = 1;
+}
+
+message OrCondition {
+    repeated FilterCondition conditions = 1;
+}
+
+message NotCondition {
+    FilterCondition condition = 1;
+}
+
+// =============================================================================
+// Relation Target
+// =============================================================================
+
+message RelationTarget {
+    string rel_type = 1;
+    FilterCondition condition = 2;
+}
+
+// =============================================================================
+// Split Labels Request
+// =============================================================================
+
+message SplitLabelsRequest {
+    string source_label = 1;
+    repeated string target_labels = 2;
+    ClassificationRule classification = 3;
+    bool remove_source = 4;
+    optional MigrationOptions options = 5;
+    repeated NodeData nodes = 6;        // optional: if provided, use these nodes
+}
+
+// =============================================================================
+// Merge Labels Request
+// =============================================================================
+
+message MergeLabelsRequest {
+    repeated string source_labels = 1;
+    string target_label = 2;
+    bool remove_sources = 3;
+    optional MigrationOptions options = 4;
+    repeated NodeData nodes = 5;        // optional: if provided, use these nodes
+}
+
+// =============================================================================
+// Split Relations Request
+// =============================================================================
+
+message SplitRelationsRequest {
+    string source_rel = 1;
+    repeated RelationTarget target_rels = 2;
+    optional MigrationOptions options = 3;
+    repeated EdgeData edges = 4;        // optional: if provided, use these edges
+}
+
+// =============================================================================
+// Add Property Request
+// =============================================================================
+
+message AddPropertyRequest {
+    optional string label = 1;          // target label (optional = all nodes)
+    string property_name = 2;
+    string data_type = 3;
+    bool required = 4;
+    optional string default_value = 5;  // JSON-encoded value
+    optional MigrationOptions options = 6;
+    repeated NodeData nodes = 7;        // optional: if provided, use these nodes
+}
+
+// =============================================================================
+// Preview Request
+// =============================================================================
+
+message PreviewRequest {
+    SchemaEvolution evolution = 1;
+    repeated NodeData nodes = 2;
+    repeated EdgeData edges = 3;
+}
+
+message SchemaEvolution {
+    oneof evolution {
+        LabelSplitEvolution label_split = 1;
+        LabelMergeEvolution label_merge = 2;
+        RelationSplitEvolution relation_split = 3;
+        PropertyAddEvolution property_add = 4;
+    }
+}
+
+message LabelSplitEvolution {
+    string source_label = 1;
+    repeated string target_labels = 2;
+    ClassificationRule classification_rule = 3;
+    bool remove_source = 4;
+}
+
+message LabelMergeEvolution {
+    repeated string source_labels = 1;
+    string target_label = 2;
+    bool remove_sources = 3;
+}
+
+message RelationSplitEvolution {
+    string source_rel = 1;
+    repeated RelationTarget target_rels = 2;
+}
+
+message PropertyAddEvolution {
+    optional string label = 1;
+    string property_name = 2;
+    string data_type = 3;
+    bool required = 4;
+    optional string default_value = 5;  // JSON-encoded value
+}

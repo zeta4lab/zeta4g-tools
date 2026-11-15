@@ -1,0 +1,501 @@
+syntax = "proto3";
+package zeta4g.cluster;
+
+// =============================================================================
+// Cluster Service (HA+ Edition)
+// =============================================================================
+
+service ClusterService {
+    // Cluster Status
+    rpc GetClusterStatus(ClusterStatusRequest) returns (ClusterStatusResponse);
+    rpc GetClusterHealth(Empty) returns (ClusterHealthResponse);
+
+    // Node Management
+    rpc ListNodes(Empty) returns (NodeListResponse);
+    rpc GetNodeInfo(NodeRequest) returns (NodeInfoResponse);
+
+    // Canonical Raft membership
+    rpc GetMembership(Empty) returns (MembershipStatusResponse);
+    rpc AddLearner(AddLearnerRequest) returns (MembershipChangeResponse);
+    rpc PromoteLearner(MembershipNodeRequest) returns (MembershipChangeResponse);
+    rpc RemoveMember(RemoveMemberRequest) returns (MembershipChangeResponse);
+    rpc TransferLeadership(TransferLeadershipRequest) returns (MembershipChangeResponse);
+    rpc GetMembershipChange(MembershipChangeQuery) returns (MembershipChangeResponse);
+
+    // Shard Management
+    rpc ListShards(Empty) returns (ShardListResponse);
+    rpc Rebalance(RebalanceRequest) returns (stream RebalanceProgress);
+    rpc GetShardInfo(ShardRequest) returns (ShardInfoResponse);
+
+    // Failover
+    rpc TriggerFailover(FailoverRequest) returns (FailoverResponse);
+    rpc GetFailoverHistory(Empty) returns (FailoverHistoryResponse);
+
+    // Raft
+    rpc GetRaftStatus(Empty) returns (RaftStatusResponse);
+}
+
+// =============================================================================
+// Common Types
+// =============================================================================
+
+message Empty {}
+
+message StatusResponse {
+    bool success = 1;
+    string message = 2;
+}
+
+// =============================================================================
+// Cluster Status
+// =============================================================================
+
+message ClusterStatusRequest {
+    bool detailed = 1;
+    bool include_metrics = 2;
+}
+
+message ClusterStatusResponse {
+    string cluster_id = 1;
+    string status = 2;          // "healthy", "degraded", "critical", "forming"
+    string leader_id = 3;
+    uint32 total_nodes = 4;
+    uint32 healthy_nodes = 5;
+    uint32 total_shards = 6;
+    uint32 active_shards = 7;
+    repeated NodeSummary nodes = 8;
+    repeated ShardSummary shards = 9;
+    ClusterMetrics metrics = 10;
+}
+
+message NodeSummary {
+    string id = 1;
+    string address = 2;
+    string role = 3;            // "leader", "follower", "learner"
+    string status = 4;          // "healthy", "unhealthy", "unknown"
+}
+
+message ShardSummary {
+    uint32 shard_id = 1;
+    string primary_node = 2;
+    uint32 replica_count = 3;
+    string status = 4;          // "active", "recovering", "unavailable"
+}
+
+message ClusterMetrics {
+    uint64 total_queries = 1;
+    double avg_query_time_ms = 2;
+    uint64 total_writes = 3;
+    double avg_write_time_ms = 4;
+    double replication_lag_ms = 5;
+}
+
+message ClusterHealthResponse {
+    string status = 1;          // "healthy", "degraded", "critical"
+    repeated HealthCheck checks = 2;
+}
+
+message HealthCheck {
+    string name = 1;
+    string status = 2;          // "pass", "warn", "fail"
+    string message = 3;
+}
+
+// =============================================================================
+// Node Management
+// =============================================================================
+
+message NodeListResponse {
+    repeated NodeInfo nodes = 1;
+}
+
+message NodeInfo {
+    string id = 1;
+    string address = 2;
+    string role = 3;            // "leader", "follower", "learner", "candidate"
+    string status = 4;          // "online", "offline", "joining", "leaving"
+    uint64 uptime_seconds = 5;
+    repeated uint32 shards = 6;
+    NodeMetrics metrics = 7;
+    string joined_at = 8;
+    optional string last_heartbeat = 9;
+}
+
+message NodeMetrics {
+    double cpu_usage_percent = 1;
+    uint64 memory_used_bytes = 2;
+    uint64 memory_total_bytes = 3;
+    uint64 disk_used_bytes = 4;
+    uint64 disk_total_bytes = 5;
+    uint64 network_rx_bytes = 6;
+    uint64 network_tx_bytes = 7;
+    uint32 active_connections = 8;
+}
+
+enum MembershipRole {
+    MEMBERSHIP_ROLE_UNSPECIFIED = 0;
+    MEMBERSHIP_ROLE_VOTER = 1;
+    MEMBERSHIP_ROLE_LEARNER = 2;
+}
+
+enum MembershipPhase {
+    MEMBERSHIP_PHASE_UNSPECIFIED = 0;
+    MEMBERSHIP_PHASE_STABLE = 1;
+    MEMBERSHIP_PHASE_JOINT = 2;
+}
+
+message MembershipMember {
+    string node_id = 1;
+    string raft_address = 2;
+    string grpc_address = 3;
+    MembershipRole role = 4;
+    uint64 match_index = 5;
+    uint64 applied_index = 6;
+    uint64 lag = 7;
+    bool canonical_state_matches = 8;
+}
+
+message MembershipStatusResponse {
+    string cluster_id = 1;
+    uint64 config_version = 2;
+    MembershipPhase phase = 3;
+    repeated string old_voters = 4;
+    repeated MembershipMember members = 5;
+    string leader_id = 6;
+    string leader_address = 7;
+    uint64 term = 8;
+    uint64 commit_index = 9;
+    optional MembershipChangeInfo change = 10;
+}
+
+message MembershipMutationMetadata {
+    string cluster_id = 1;
+    uint64 expected_term = 2;
+    uint64 expected_config_version = 3;
+    string idempotency_key = 4;
+    string change_id = 5;
+    string request_digest = 6;
+}
+
+message AddLearnerRequest {
+    MembershipMutationMetadata metadata = 1;
+    string node_id = 2;
+    string raft_address = 3;
+    string grpc_address = 4;
+}
+
+message MembershipNodeRequest {
+    MembershipMutationMetadata metadata = 1;
+    string node_id = 2;
+}
+
+message RemoveMemberRequest {
+    MembershipMutationMetadata metadata = 1;
+    string node_id = 2;
+    bool force = 3;
+    ForceRemovalEvidence force_evidence = 4;
+}
+
+message ForceRemovalEvidence {
+    uint64 unreachable_seconds = 1;
+    string observed_at = 2;
+}
+
+message TransferLeadershipRequest {
+    MembershipMutationMetadata metadata = 1;
+    string target_node_id = 2;
+}
+
+message MembershipChangeQuery {
+    string change_id = 1;
+}
+
+message MembershipChangeInfo {
+    string change_id = 1;
+    string idempotency_key = 2;
+    string operation = 3;
+    string target_node_id = 4;
+    uint64 started_config_version = 5;
+    optional uint64 committed_index = 6;
+}
+
+message MembershipChangeResponse {
+    bool success = 1;
+    string error_code = 2;
+    string message = 3;
+    bool retryable = 4;
+    string change_id = 5;
+    uint64 config_version = 6;
+    uint64 committed_index = 7;
+    string leader_id = 8;
+    string leader_address = 9;
+    optional MembershipChangeInfo change = 10;
+}
+
+message NodeRequest {
+    string node_id = 1;
+}
+
+message NodeInfoResponse {
+    NodeInfo node = 1;
+    RaftNodeState raft_state = 2;
+}
+
+message RaftNodeState {
+    uint64 current_term = 1;
+    uint64 commit_index = 2;
+    uint64 last_applied = 3;
+    uint64 log_entries = 4;
+    optional string voted_for = 5;
+}
+
+// =============================================================================
+// Shard Management
+// =============================================================================
+
+message ShardListResponse {
+    repeated ShardInfo shards = 1;
+}
+
+message ShardInfo {
+    uint32 shard_id = 1;
+    string primary_node = 2;
+    repeated string replica_nodes = 3;
+    string status = 4;          // "active", "recovering", "unavailable", "moving"
+    uint64 record_count = 5;
+    uint64 size_bytes = 6;
+    string hash_range_start = 7;
+    string hash_range_end = 8;
+    uint64 last_checkpoint = 9;
+}
+
+message ShardRequest {
+    uint32 shard_id = 1;
+}
+
+message ShardInfoResponse {
+    ShardInfo shard = 1;
+    ShardMetrics metrics = 2;
+}
+
+message ShardMetrics {
+    uint64 reads_per_second = 1;
+    uint64 writes_per_second = 2;
+    double avg_read_latency_ms = 3;
+    double avg_write_latency_ms = 4;
+    uint64 replication_lag_bytes = 5;
+}
+
+message RebalanceRequest {
+    string strategy = 1;        // "even", "weighted", "range"
+    bool dry_run = 2;
+    uint32 max_concurrent_moves = 3;
+    optional uint32 target_shard_count = 4;
+}
+
+message RebalanceProgress {
+    string job_id = 1;
+    string status = 2;          // "planning", "in_progress", "completed", "failed", "cancelled"
+    string stage = 3;           // "analyzing", "moving_shards", "verifying", "finalizing"
+    float progress_percent = 4;
+    uint32 shards_moved = 5;
+    uint32 total_moves = 6;
+    repeated ShardMove planned_moves = 7;
+    repeated ShardMove completed_moves = 8;
+    optional string message = 9;
+    uint64 duration_ms = 10;
+}
+
+message ShardMove {
+    uint32 shard_id = 1;
+    string from_node = 2;
+    string to_node = 3;
+    string status = 4;          // "pending", "in_progress", "completed", "failed"
+    uint64 bytes_transferred = 5;
+    uint64 total_bytes = 6;
+}
+
+// =============================================================================
+// Failover
+// =============================================================================
+
+message FailoverRequest {
+    optional string target_node = 1;    // specific node to fail over to, or automatic
+    bool force = 2;                     // force failover even if cluster is healthy
+    string reason = 3;
+}
+
+message FailoverResponse {
+    bool success = 1;
+    string message = 2;
+    string old_leader = 3;
+    string new_leader = 4;
+    uint64 duration_ms = 5;
+}
+
+message FailoverHistoryResponse {
+    repeated FailoverEvent events = 1;
+}
+
+message FailoverEvent {
+    string timestamp = 1;
+    string old_leader = 2;
+    string new_leader = 3;
+    string reason = 4;
+    string trigger = 5;         // "automatic", "manual"
+    uint64 duration_ms = 6;
+    bool success = 7;
+}
+
+// =============================================================================
+// Raft Status
+// =============================================================================
+
+message RaftStatusResponse {
+    string state = 1;           // "leader", "follower", "candidate", "learner"
+    uint64 current_term = 2;
+    string leader_id = 3;
+    uint64 commit_index = 4;
+    uint64 last_applied = 5;
+    uint64 log_length = 6;
+    repeated RaftPeerStatus peers = 7;
+    RaftConfig config = 8;
+    string node_id = 9;
+    uint64 transport_generation = 10;
+    uint32 transport_max_connection_age_seconds = 11;
+}
+
+message RaftPeerStatus {
+    string node_id = 1;
+    uint64 match_index = 2;
+    uint64 next_index = 3;
+    string state = 4;           // "replicating", "probe", "snapshot"
+    uint64 last_contact_ms = 5;
+}
+
+message RaftConfig {
+    uint32 election_timeout_ms = 1;
+    uint32 heartbeat_interval_ms = 2;
+    uint32 snapshot_threshold = 3;
+    uint32 max_entries_per_request = 4;
+}
+
+// =============================================================================
+// Cluster Internal Service (Query/Indexing Forwarding)
+// =============================================================================
+
+// 노드 간 쿼리/인덱싱 포워딩을 위한 내부 서비스
+// 팔로워 노드가 리더에게 쓰기 요청을 프록시할 때 사용
+service ClusterInternalService {
+    // Cypher 쿼리 포워딩 (Bolt 프로토콜 요청)
+    rpc ForwardQuery(ForwardQueryRequest) returns (ForwardQueryResponse);
+
+    // 인덱싱 명령 포워딩 (gRPC 인덱싱 요청)
+    rpc ForwardIndexing(ForwardIndexingRequest) returns (ForwardIndexingResponse);
+
+    // Raw credentials travel only over the authenticated internal mTLS channel.
+    // The leader returns success only after the secret-free security mutation commits.
+    rpc CoordinateCredential(CoordinateCredentialRequest) returns (CoordinateCredentialResponse);
+
+    // Reports only public signing material readiness for quorum-gated activation.
+    rpc CheckSigningReadiness(CheckSigningReadinessRequest) returns (CheckSigningReadinessResponse);
+}
+
+message CheckSigningReadinessRequest {
+    uint64 key_version = 1;
+    string key_id = 2;
+    bytes public_key = 3;
+}
+
+message CheckSigningReadinessResponse {
+    string node_id = 1;
+    bool ready = 2;
+    uint64 key_version = 3;
+    string key_id = 4;
+    bytes public_key = 5;
+}
+
+message CoordinateCredentialRequest {
+    string operation = 1;
+    optional string username = 2;
+    optional string credential = 3;
+    optional string audience = 4;
+    optional string session_id = 5;
+    optional string target_session_id = 6;
+    uint32 hop_count = 7;
+}
+
+message CoordinateCredentialResponse {
+    bool success = 1;
+    optional string error_code = 2;
+    optional string error_message = 3;
+    optional string leader_address = 4;
+    optional string access_token = 5;
+    optional string refresh_token = 6;
+    optional int64 access_expires_at = 7;
+    optional int64 refresh_expires_at = 8;
+    optional string session_id = 9;
+    optional string username = 10;
+    optional string principal_id = 11;
+    optional uint64 security_generation = 12;
+}
+
+message ForwardQueryRequest {
+    // Cypher 쿼리 문자열
+    string query = 1;
+    // 쿼리 파라미터 (JSON 직렬화)
+    bytes parameters_json = 2;
+    // 대상 데이터베이스
+    string database = 3;
+    // 포워딩 홉 카운트 (무한 루프 방지, 최대 3)
+    uint32 hop_count = 4;
+    // 트랜잭션 ID (명시적 트랜잭션인 경우)
+    optional uint64 tx_id = 5;
+    // 인증된 사용자
+    optional string username = 6;
+    // 온톨로지 컨텍스트
+    optional string ontology = 7;
+    // 인증 시점의 불투명 사용자 주체 ID
+    optional string principal_id = 8;
+    // 인증 시점의 보안 세대
+    optional uint64 security_generation = 9;
+}
+
+message ForwardQueryResponse {
+    // 성공 여부
+    bool success = 1;
+    // 필드 이름 목록
+    repeated string fields = 2;
+    // 결과 레코드 (각 레코드는 JSON 직렬화된 배열)
+    repeated bytes records_json = 3;
+    // 변경 통계 (JSON 직렬화)
+    bytes stats_json = 4;
+    // 북마크
+    optional string bookmark = 5;
+    // 에러 코드 (실패 시)
+    optional string error_code = 6;
+    // 에러 메시지 (실패 시)
+    optional string error_message = 7;
+    // 리더 주소 (NotLeader 에러 시)
+    optional string leader_address = 8;
+}
+
+message ForwardIndexingRequest {
+    // 인덱싱 명령 타입
+    string command_type = 1;  // "index_chunk", "index_vector", "index_fulltext", "commit_fulltext", "delete_chunk"
+    // 명령 데이터 (JSON 직렬화)
+    bytes command_json = 2;
+    // 포워딩 홉 카운트
+    uint32 hop_count = 3;
+}
+
+message ForwardIndexingResponse {
+    // 성공 여부
+    bool success = 1;
+    // Raft 커밋 인덱스
+    uint64 raft_index = 2;
+    // 에러 메시지 (실패 시)
+    optional string error_message = 3;
+    // 리더 주소 (NotLeader 에러 시)
+    optional string leader_address = 4;
+}

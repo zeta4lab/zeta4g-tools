@@ -1,0 +1,48 @@
+syntax = "proto3";
+package zeta4g.vector;
+
+// Vector indexes are derived from canonical corpus or graph records. Their
+// lifecycle and writes are therefore owned by IngestService and Cypher, not by
+// this read-only search service.
+service VectorService {
+    rpc SearchVector(VectorSearchRequest) returns (VectorSearchResponse);
+}
+
+message VectorSearchRequest {
+    string database = 1;
+    string index_name = 2;
+    VectorQuery vector = 3;
+    uint32 k = 4;
+    optional float min_score = 5;
+}
+
+message VectorQuery {
+    repeated float values = 1;
+}
+
+message VectorSearchResponse {
+    repeated VectorSearchResult results = 1;
+    uint64 duration_ms = 2;
+}
+
+message VectorSearchResult {
+    VectorEntity entity = 1;
+    float score = 2;
+    map<string, string> metadata = 3;
+}
+
+message VectorEntity {
+    oneof kind {
+        CorpusChunkRef corpus_chunk = 1;
+        GraphNodeRef graph_node = 2;
+    }
+}
+
+message CorpusChunkRef {
+    string document_id = 1;
+    string chunk_id = 2;
+}
+
+message GraphNodeRef {
+    string element_id = 1;
+}

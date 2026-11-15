@@ -1,0 +1,8 @@
+Zeta4G client tools and protocol contracts
+Copyright 2024-2026 Kangyou Choi
+
+These public packages are licensed under the Apache License, Version 2.0.
+See LICENSE. The Zeta4G server engine is separate proprietary software
+distributed under its own registered-use terms.
+
+Third-party dependencies retain their own licenses.

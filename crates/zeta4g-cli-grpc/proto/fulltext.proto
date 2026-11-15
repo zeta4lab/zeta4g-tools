@@ -1,0 +1,33 @@
+syntax = "proto3";
+package zeta4g.fulltext;
+
+// Database-aware read-only search over the active derived Fulltext generation.
+// Writes are owned by IngestService or Cypher-derived write sets.
+service FulltextService {
+    rpc SearchFulltext(FulltextSearchRequest) returns (FulltextSearchResponse);
+}
+
+message FulltextSearchRequest {
+    string database = 1;
+    string index_name = 2;
+    string query = 3;
+    uint32 limit = 4;
+    optional float min_score = 5;
+}
+
+message CorpusChunkRef {
+    string document_id = 1;
+    string chunk_id = 2;
+}
+
+message FulltextSearchResult {
+    CorpusChunkRef entity = 1;
+    float score = 2;
+    string content = 3;
+    map<string, string> metadata = 4;
+}
+
+message FulltextSearchResponse {
+    repeated FulltextSearchResult results = 1;
+    uint64 duration_ms = 2;
+}

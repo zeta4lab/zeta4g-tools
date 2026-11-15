@@ -1,0 +1,476 @@
+syntax = "proto3";
+package zeta4g.ontology;
+
+// =============================================================================
+// Ontology Service (Standard+ Edition)
+// =============================================================================
+
+service OntologyService {
+    // Status
+    rpc GetStatus(Empty) returns (OntologyStatusResponse);
+
+    // Ontology CRUD
+    rpc ListOntologies(Empty) returns (ListOntologiesResponse);
+    rpc CreateOntology(CreateOntologyRequest) returns (CreateOntologyResponse);
+    rpc GetOntology(GetOntologyRequest) returns (GetOntologyResponse);
+    rpc DeleteOntology(DeleteOntologyRequest) returns (StatusResponse);
+
+    // Schema
+    rpc GetSchema(GetSchemaRequest) returns (SchemaResponse);
+    rpc Schema2Cypher(Schema2CypherRequest) returns (Schema2CypherResponse);
+
+    // Validation
+    rpc Validate(ValidateRequest) returns (ValidateResponse);
+    rpc ValidateCypher(ValidateCypherRequest) returns (ValidateCypherResponse);
+
+    // Resolve & Infer
+    rpc Resolve(ResolveRequest) returns (ResolveResponse);
+    rpc Infer(InferRequest) returns (InferResponse);
+
+    // Import/Export (streaming)
+    rpc ImportOntology(stream ImportChunk) returns (ImportResponse);
+    rpc ExportOntology(ExportRequest) returns (stream ExportChunk);
+
+    // Conversion
+    rpc Graph2Cypher(Graph2CypherRequest) returns (Graph2CypherResponse);
+    rpc Cypher2Graph(Cypher2GraphRequest) returns (Cypher2GraphResponse);
+
+    // Diff/Merge
+    rpc DiffOntologies(DiffRequest) returns (DiffResponse);
+    rpc MergeOntologies(MergeRequest) returns (MergeResponse);
+}
+
+// =============================================================================
+// Common Types
+// =============================================================================
+
+message Empty {}
+
+message StatusResponse {
+    bool success = 1;
+    string message = 2;
+}
+
+// =============================================================================
+// Status
+// =============================================================================
+
+message OntologyStatusResponse {
+    string status = 1;                  // "ready", "initializing", "error"
+    repeated string features = 2;       // available features
+    repeated string formats = 3;        // supported RDF formats
+    uint32 ontology_count = 4;          // registered ontologies count
+}
+
+// =============================================================================
+// Ontology CRUD
+// =============================================================================
+
+message ListOntologiesResponse {
+    repeated OntologySummary ontologies = 1;
+    uint32 total = 2;
+}
+
+message OntologySummary {
+    string name = 1;
+    optional string description = 2;
+    uint32 class_count = 3;
+    uint32 relation_count = 4;
+    optional string created_at = 5;
+}
+
+message CreateOntologyRequest {
+    string name = 1;
+    optional string namespace = 2;
+    optional string description = 3;
+    optional string version = 4;
+    repeated ClassDefinition classes = 5;
+    repeated RelationDefinition relations = 6;
+}
+
+message ClassDefinition {
+    string name = 1;
+    optional string parent = 2;
+    optional string description = 3;
+    repeated string aliases = 4;
+    bool is_abstract = 5;
+    repeated PropertyDefinition properties = 6;
+}
+
+message PropertyDefinition {
+    string name = 1;
+    string data_type = 2;
+    bool required = 3;
+    bool unique = 4;
+    optional string description = 5;
+}
+
+message RelationDefinition {
+    string name = 1;
+    string source_class = 2;
+    string target_class = 3;
+    optional string inverse = 4;
+    optional string source_cardinality = 5;
+    optional string target_cardinality = 6;
+}
+
+message CreateOntologyResponse {
+    bool success = 1;
+    string name = 2;
+    string message = 3;
+    uint32 class_count = 4;
+    uint32 relation_count = 5;
+}
+
+message GetOntologyRequest {
+    string name = 1;
+}
+
+message GetOntologyResponse {
+    string name = 1;
+    optional string namespace = 2;
+    optional string description = 3;
+    string version = 4;
+    repeated ClassInfo classes = 5;
+    repeated RelationInfo relations = 6;
+    optional string created_at = 7;
+    optional string updated_at = 8;
+}
+
+message ClassInfo {
+    string name = 1;
+    optional string parent = 2;
+    optional string description = 3;
+    repeated string aliases = 4;
+    bool is_abstract = 5;
+    repeated PropertyInfo properties = 6;
+}
+
+message PropertyInfo {
+    string name = 1;
+    string data_type = 2;
+    bool required = 3;
+    bool unique = 4;
+    optional string description = 5;
+}
+
+message RelationInfo {
+    string name = 1;
+    string source_class = 2;
+    string target_class = 3;
+    optional string inverse = 4;
+    string source_cardinality = 5;
+    string target_cardinality = 6;
+}
+
+message DeleteOntologyRequest {
+    string name = 1;
+}
+
+// =============================================================================
+// Schema
+// =============================================================================
+
+message GetSchemaRequest {
+    string name = 1;
+    string format = 2;                  // "prompt", "json", "cypher"
+}
+
+message SchemaResponse {
+    string schema = 1;
+    string format = 2;
+    uint32 token_count = 3;
+}
+
+message Schema2CypherRequest {
+    string name = 1;
+    string output = 2;                  // "all", "constraints", "indexes", "examples"
+    bool if_not_exists = 3;
+    bool include_comments = 4;
+    bool include_examples = 5;
+    uint32 neo4j_version = 6;           // 4 or 5
+    bool include_type_constraints = 7;
+}
+
+message Schema2CypherResponse {
+    string cypher = 1;
+    string output_type = 2;
+    uint32 constraint_count = 3;
+    uint32 index_count = 4;
+    uint32 neo4j_version = 5;
+}
+
+// =============================================================================
+// Validation
+// =============================================================================
+
+message ValidateRequest {
+    string ontology_name = 1;
+    repeated NodeData nodes = 2;
+    repeated EdgeData edges = 3;
+    optional ValidationOptions options = 4;
+}
+
+message NodeData {
+    uint64 id = 1;
+    repeated string labels = 2;
+    map<string, string> properties = 3;  // JSON-encoded values
+}
+
+message EdgeData {
+    uint64 id = 1;
+    string edge_type = 2;
+    uint64 source = 3;
+    uint64 target = 4;
+    map<string, string> properties = 5;  // JSON-encoded values
+}
+
+message ValidationOptions {
+    bool fail_fast = 1;
+    uint32 max_errors = 2;
+    bool include_warnings = 3;
+}
+
+message ValidateResponse {
+    bool valid = 1;
+    uint32 nodes_validated = 2;
+    uint32 edges_validated = 3;
+    uint32 error_count = 4;
+    uint32 warning_count = 5;
+    repeated ValidationError errors = 6;
+    repeated ValidationWarning warnings = 7;
+}
+
+message ValidationError {
+    string target = 1;
+    string constraint_type = 2;
+    string message = 3;
+    string expected = 4;
+    optional string actual = 5;
+}
+
+message ValidationWarning {
+    string target = 1;
+    string message = 2;
+    optional string suggestion = 3;
+}
+
+message ValidateCypherRequest {
+    string ontology_name = 1;
+    string cypher = 2;
+}
+
+message ValidateCypherResponse {
+    bool valid = 1;
+    repeated CypherValidationError errors = 2;
+    repeated string suggestions = 3;
+}
+
+message CypherValidationError {
+    string error_type = 1;
+    string message = 2;
+    optional string expected = 3;
+    optional string actual = 4;
+}
+
+// =============================================================================
+// Resolve & Infer
+// =============================================================================
+
+message ResolveRequest {
+    string ontology_name = 1;
+    repeated string terms = 2;
+}
+
+message ResolveResponse {
+    repeated TermResolution resolutions = 1;
+}
+
+message TermResolution {
+    string term = 1;
+    optional string resolved_to = 2;
+    string resolution_type = 3;         // "class_alias", "relation_alias", "unknown"
+    repeated string suggestions = 4;
+}
+
+message InferRequest {
+    string ontology_name = 1;
+    repeated string node_labels = 2;
+    repeated string edge_types = 3;
+    optional InferConfig config = 4;
+}
+
+message InferConfig {
+    bool full_materialization = 1;
+    bool validate_consistency = 2;
+}
+
+message InferResponse {
+    bool enabled = 1;
+    uint32 materialized_rules = 2;
+    uint32 on_demand_rules = 3;
+    map<string, InferredLabels> inferred_labels = 4;
+}
+
+message InferredLabels {
+    repeated string labels = 1;
+}
+
+// =============================================================================
+// Import/Export
+// =============================================================================
+
+message ImportChunk {
+    string format = 1;                  // "turtle", "ntriples", "rdf_xml", "json_ld"
+    bytes data = 2;
+    bool is_last = 3;
+    optional ImportOptions options = 4;
+}
+
+message ImportOptions {
+    bool ignore_unknown_properties = 1;
+    bool apply_inference = 2;
+    optional string blank_node_handling = 3;
+    optional string ontology_name = 4;
+}
+
+message ImportResponse {
+    bool success = 1;
+    string name = 2;
+    uint32 triples_parsed = 3;
+    uint32 classes_imported = 4;
+    uint32 relations_imported = 5;
+    uint32 properties_imported = 6;
+    repeated string warnings = 7;
+    uint64 duration_ms = 8;
+}
+
+message ExportRequest {
+    string name = 1;
+    string format = 2;                  // "turtle", "ntriples", "rdf_xml", "json_ld"
+}
+
+message ExportChunk {
+    bytes data = 1;
+    bool is_last = 2;
+}
+
+// =============================================================================
+// Conversion
+// =============================================================================
+
+message Graph2CypherRequest {
+    repeated NodeData nodes = 1;
+    repeated EdgeData edges = 2;
+    optional Graph2CypherOptions options = 3;
+}
+
+message Graph2CypherOptions {
+    bool use_merge = 1;
+    bool include_comments = 2;
+    bool batch_mode = 3;
+    uint32 batch_size = 4;
+    bool include_node_id = 5;
+    string node_id_property = 6;
+}
+
+message Graph2CypherResponse {
+    string cypher = 1;
+    uint32 node_count = 2;
+    uint32 edge_count = 3;
+    bool batch_mode = 4;
+    uint32 statement_count = 5;
+}
+
+message Cypher2GraphRequest {
+    string cypher = 1;
+    optional Cypher2GraphOptions options = 2;
+}
+
+message Cypher2GraphOptions {
+    uint64 start_node_id = 1;
+    uint64 start_edge_id = 2;
+    bool strict_mode = 3;
+}
+
+message Cypher2GraphResponse {
+    repeated NodeOutput nodes = 1;
+    repeated EdgeOutput edges = 2;
+    map<string, uint64> variable_map = 3;
+    Cypher2GraphStats stats = 4;
+    repeated string warnings = 5;
+}
+
+message NodeOutput {
+    uint64 id = 1;
+    repeated string labels = 2;
+    map<string, string> properties = 3;  // JSON-encoded values
+}
+
+message EdgeOutput {
+    uint64 id = 1;
+    string edge_type = 2;
+    uint64 source = 3;
+    uint64 target = 4;
+    map<string, string> properties = 5;  // JSON-encoded values
+}
+
+message Cypher2GraphStats {
+    uint32 statements_parsed = 1;
+    uint32 nodes_parsed = 2;
+    uint32 edges_parsed = 3;
+    uint32 statements_skipped = 4;
+}
+
+// =============================================================================
+// Diff/Merge
+// =============================================================================
+
+message DiffRequest {
+    string base_name = 1;
+    string other_name = 2;
+}
+
+message DiffResponse {
+    repeated DiffItem added_classes = 1;
+    repeated DiffItem removed_classes = 2;
+    repeated DiffItem modified_classes = 3;
+    repeated DiffItem added_relations = 4;
+    repeated DiffItem removed_relations = 5;
+    repeated DiffItem modified_relations = 6;
+    uint32 total_changes = 7;
+}
+
+message DiffItem {
+    string name = 1;
+    string change_type = 2;             // "added", "removed", "modified"
+    optional string details = 3;
+}
+
+message MergeRequest {
+    string base_name = 1;
+    string other_name = 2;
+    string result_name = 3;
+    optional MergeOptions options = 4;
+}
+
+message MergeOptions {
+    string strategy = 1;                // "prefer_base", "prefer_other", "fail_on_conflict", "deep_merge"
+    bool merge_metadata = 2;
+    bool merge_prefixes = 3;
+}
+
+message MergeResponse {
+    string result_name = 1;
+    MergeStats stats = 2;
+    uint32 conflict_count = 3;
+}
+
+message MergeStats {
+    uint32 classes_from_base = 1;
+    uint32 classes_from_other = 2;
+    uint32 classes_merged = 3;
+    uint32 relations_from_base = 4;
+    uint32 relations_from_other = 5;
+    uint32 relations_merged = 6;
+}

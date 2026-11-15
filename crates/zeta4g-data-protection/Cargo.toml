@@ -1,0 +1,26 @@
+[package]
+publish = false
+name = "zeta4g-data-protection"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+description = "Purpose-separated data-at-rest protection and key providers"
+license = "Apache-2.0"
+repository.workspace = true
+
+[dependencies]
+aes-gcm.workspace = true
+zeta4g-codec.workspace = true
+rand.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+zeroize.workspace = true
+zeta4g-audit = { path = "../zeta4g-audit" }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,35 @@
+# scenario	success_case	failure_case	formats	state_oracle	isolation
+auth_lifecycle	login/refresh/whoami/session-list/revoke/logout round-trip	wrong password, refresh replay, expired or foreign session	text/json/files	durable session and owner-only envelope agree	isolated user and credential home
+admin_databases	create/list/status/start/stop/drop round-trip	invalid name, duplicate, missing, protected default	text	catalog and runtime state agree	base home or HA 3-node home
+admin_dump_load	dump non-empty DB and load into empty DB	invalid dump and non-empty target	text	node/edge/property round-trip	isolated database
+admin_import_export	CSV/JSON/NDJSON import and export round-trip	invalid record, delimiter, and type	text	re-imported canonical records agree	isolated database
+admin_indexes	drop an existing derived fulltext generation	missing database or generation	text	active generation is absent	isolated ingest generation
+admin_read	version/config/status return live server data	unreachable endpoint	text/json	values match process and merged config	isolated server
+admin_users	create/change-password/change-role/delete round-trip	duplicate, missing user, invalid role, follower write	text	user record agrees on every target node	isolated system database
+credential_lifecycle	login/refresh/logout and API-key create/rotate/revoke round-trip	replay, expired, wrong audience, follower mutation	text/API secret once	session/family/key/event state agrees after restart and failover	isolated credential state
+cluster_lifecycle	init/start/status/restart/stop 3 nodes	invalid config and unavailable binary	text/json	PIDs, ports, and Raft leader agree	isolated HA base directory
+cluster_membership	add then remove a node	duplicate add, leader removal, missing node	text/json	Raft membership changes on every node	isolated HA cluster
+cluster_rebalance	dry-run then committed rebalance	invalid cluster state	text/json	shard assignments agree with plan	isolated HA cluster
+cluster_rpc	info/nodes/health/raft on leader and followers	unreachable node	text/json	response agrees with Raft process state	isolated HA cluster
+completion_output	generate each supported shell completion	invalid shell	text	non-empty script names z4g	isolated environment
+compute_lifecycle	submit/list/info/complete/fail/cancel jobs	unknown algorithm/job and terminal cancel	text/json	job store and canonical result agree	isolated GX server
+compute_read	status/health/workers/algorithms from runtime	unhealthy or unsupported edition	text/json	response agrees with process-local registry	isolated edition server
+cypher_shell	write then read in non-interactive and interactive shell	invalid Cypher and unreachable endpoint	text/json/csv/plain	canonical graph changes	isolated database
+ontology_conversion	graph/cypher conversion round-trip	malformed input	text/json	parsed graph semantics agree	isolated files
+ontology_crud	create/get/list/delete round-trip	duplicate and missing ontology	text/json	persistent registry changes	isolated registry
+ontology_evolution	preview then apply every evolution	invalid type/rule/ID	text/json	canonical nodes/edges change only on apply	isolated canonical graph
+ontology_import_export	RDF import then export	malformed RDF and format	text/json	ontology semantics round-trip	isolated registry and files
+ontology_merge	diff then merge ontologies	missing input/conflict	text/json	merged persistent ontology agrees	isolated registry
+ontology_read	status/list from persistent registry	unreachable endpoint	text/json	counts and names agree with registry	isolated server
+ontology_reasoning	resolve aliases and infer facts	unknown alias and invalid graph	text/json	returned facts follow stored ontology	isolated registry and graph
+ontology_schema	schema and schema2cypher from stored ontology	missing ontology and malformed schema	text/json	output references stored definitions	isolated registry
+ontology_validation	validate data and Cypher	invalid data/Cypher and missing ontology	text/json	violations and exit status agree	isolated registry
+search_generation	fulltext and vector search active generation	missing generation, dimension mismatch, invalid query	text/json	entity IDs agree with committed ingest	isolated ingest generation
+server_config	init/show/check canonical config	invalid syntax/value and removed validate name	text/json	merged values and files agree	isolated home
+server_console	foreground start and signal shutdown	port conflict	terminal	process owns then releases ports	PTY and isolated home
+server_doctor	diagnose healthy initialized server	missing files, occupied port, stale PID	text/files	report severities match OS/filesystem state	isolated home
+server_init	initialize then clean initialize	invalid edition/path	text	canonical config/data layout exists	isolated home
+server_lifecycle	start/status/restart/stop	stale PID, port conflict, absent server	text/json	PID identity and owned ports agree	isolated home
+server_logs	read and follow real server log	missing log	text	output equals active log file	isolated home and log
+systemd_service	install/status/uninstall actual unit	permission denial and missing unit	text	systemd unit state agrees	isolated root Linux gate
+version_output	text and JSON build identity	unexpected argument	text/json	version and edition metadata parse	isolated environment

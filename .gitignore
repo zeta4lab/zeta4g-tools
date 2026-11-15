@@ -1,0 +1,7 @@
+/target/
+/.env
+/.env.*
+/registration.json
+/registrations.jsonl
+*.pk8
+*.rs.bk

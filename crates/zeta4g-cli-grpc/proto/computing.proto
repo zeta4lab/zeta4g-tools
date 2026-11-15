@@ -1,0 +1,206 @@
+// Computing Service Protocol Buffer Definition
+// GX Edition - Distributed Graph Computing
+
+syntax = "proto3";
+
+package zeta4g.computing;
+
+// =============================================================================
+// Computing Service
+// =============================================================================
+
+service ComputingService {
+    // 상태 조회
+    rpc GetStatus(StatusRequest) returns (ComputingStatusResponse);
+    rpc GetHealth(StatusRequest) returns (ComputingHealthResponse);
+
+    // 작업 관리
+    rpc ListJobs(ListJobsRequest) returns (ListJobsResponse);
+    rpc GetJob(GetJobRequest) returns (JobStatusResponse);
+    rpc CancelJob(CancelJobRequest) returns (StatusResponse);
+    rpc SetDrainMode(DrainModeRequest) returns (StatusResponse);
+
+    // Pregel
+    rpc SubmitPregelJob(PregelSubmitRequest) returns (PregelSubmitResponse);
+
+    // 워커 목록
+    rpc ListWorkers(ListWorkersRequest) returns (ListWorkersResponse);
+
+    // 알고리즘 목록
+    rpc ListAlgorithms(ListAlgorithmsRequest) returns (ListAlgorithmsResponse);
+
+}
+
+// =============================================================================
+// Common Messages
+// =============================================================================
+
+message StatusRequest {}
+
+message StatusResponse {
+    bool success = 1;
+    string message = 2;
+}
+
+// =============================================================================
+// Status
+// =============================================================================
+
+message ComputingStatusResponse {
+    string status = 1;                          // "Available", "Busy", "Error"
+    repeated string features = 2;
+    repeated AlgorithmInfo algorithms = 3;
+    repeated string partitioning_strategies = 4;
+    repeated string graph_formats = 5;
+    repeated StorageBackendInfo storage_backends = 6;
+}
+
+message AlgorithmInfo {
+    string name = 1;
+    string category = 2;
+    string description = 3;
+}
+
+message StorageBackendInfo {
+    string name = 1;
+    bool available = 2;
+    string description = 3;
+}
+
+message ComputingHealthResponse {
+    bool healthy = 1;
+    repeated HealthCheck checks = 2;
+}
+
+message HealthCheck {
+    string name = 1;
+    string status = 2;
+}
+
+// =============================================================================
+// Jobs
+// =============================================================================
+
+message ListJobsRequest {
+    string status_filter = 1;   // "all", "running", "completed", "failed", "queued"
+    uint32 limit = 2;
+    uint32 offset = 3;
+}
+
+message ListJobsResponse {
+    repeated JobSummary jobs = 1;
+    uint32 total = 2;
+}
+
+message JobSummary {
+    string id = 1;
+    string job_type = 2;        // "pregel"
+    string algorithm = 3;
+    string status = 4;
+    float progress = 5;
+    uint32 superstep = 6;
+    uint64 created_at = 7;
+    optional uint64 started_at = 8;
+}
+
+message GetJobRequest {
+    string job_id = 1;
+}
+
+message JobStatusResponse {
+    string id = 1;
+    string job_type = 2;
+    string algorithm = 3;
+    string status = 4;
+    float progress = 5;
+    uint32 superstep = 6;
+    optional uint32 total_supersteps = 7;
+    uint64 created_at = 8;
+    optional uint64 started_at = 9;
+    optional uint64 completed_at = 10;
+    optional string error = 11;
+    optional uint64 elapsed_time_ms = 12;
+    optional uint64 messages_sent = 13;
+    optional uint64 vertices_processed = 14;
+    optional uint64 active_vertices = 15;
+    repeated uint64 partition_vertex_counts = 16;
+    repeated uint64 partition_edge_counts = 17;
+    optional uint64 cross_partition_edges = 18;
+    optional string result_fingerprint = 19;
+}
+
+message CancelJobRequest {
+    string job_id = 1;
+}
+
+message DrainModeRequest {
+    bool draining = 1;
+}
+
+// =============================================================================
+// Pregel
+// =============================================================================
+
+message PregelSubmitRequest {
+    string algorithm = 1;
+    map<string, string> parameters = 2;
+    optional uint32 max_supersteps = 3;
+}
+
+message PregelSubmitResponse {
+    bool success = 1;
+    string job_id = 2;
+    string message = 3;
+    uint32 workers_allocated = 4;
+}
+
+// =============================================================================
+// Workers
+// =============================================================================
+
+message ListWorkersRequest {}
+
+message ListWorkersResponse {
+    repeated WorkerInfo workers = 1;
+    uint32 total = 2;
+}
+
+message WorkerInfo {
+    string id = 1;
+    string address = 2;
+    string status = 3;          // "active", "idle", "offline"
+    float load = 4;             // 0.0 - 1.0
+    optional string last_heartbeat = 5;
+    uint32 running_tasks = 6;
+    uint64 memory_used_mb = 7;
+    uint64 memory_total_mb = 8;
+}
+
+// =============================================================================
+// Algorithms
+// =============================================================================
+
+message ListAlgorithmsRequest {}
+
+message ListAlgorithmsResponse {
+    repeated AlgorithmDetail algorithms = 1;
+    uint32 count = 2;
+}
+
+message AlgorithmDetail {
+    string name = 1;
+    string category = 2;
+    string description = 3;
+    repeated ParameterInfo parameters = 4;
+    string time_complexity = 5;
+    string space_complexity = 6;
+    bool distributed = 7;
+}
+
+message ParameterInfo {
+    string name = 1;
+    string param_type = 2;
+    bool required = 3;
+    optional string default_value = 4;
+    string description = 5;
+}

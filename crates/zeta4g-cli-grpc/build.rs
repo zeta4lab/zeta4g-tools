@@ -1,0 +1,19 @@
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    tonic_prost_build::configure()
+        .build_server(true)
+        .build_client(true)
+        .compile_protos(
+            &[
+                "proto/admin.proto",
+                "proto/vector.proto",
+                "proto/cluster.proto",
+                "proto/fulltext.proto",
+                "proto/computing.proto",
+                "proto/ontology.proto",
+                "proto/schema_evolve.proto",
+                "proto/distributed.proto",
+            ],
+            &["proto/"],
+        )?;
+    Ok(())
+}

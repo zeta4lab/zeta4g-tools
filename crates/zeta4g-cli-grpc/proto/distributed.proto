@@ -1,0 +1,493 @@
+syntax = "proto3";
+package zeta4g.distributed;
+
+// =============================================================================
+// Distributed Services (GX Edition)
+// =============================================================================
+//
+// GX 에디션에서 분산 기능을 제공하는 gRPC 서비스입니다.
+// - DistributedGraphService: 분산 그래프 API
+// - DistributedVectorService: 분산 벡터 API
+
+// =============================================================================
+// Common Types
+// =============================================================================
+
+message Empty {}
+
+message StatusRequest {
+    bool detailed = 1;
+}
+
+message StatusResponse {
+    bool success = 1;
+    string message = 2;
+}
+
+// =============================================================================
+// Distributed Graph Service
+// =============================================================================
+
+service DistributedGraphService {
+    // Status
+    rpc GetStatus(StatusRequest) returns (DistributedGraphStatusResponse);
+
+    // Partition Management
+    rpc GetPartitions(GetPartitionsRequest) returns (PartitionsResponse);
+    rpc GetPartitionInfo(PartitionRequest) returns (PartitionInfoResponse);
+
+    // Query Execution
+    rpc ExecuteQuery(DistributedQueryRequest) returns (QueryResponse);
+
+    // Traversal
+    rpc Traverse(TraverseRequest) returns (TraverseResponse);
+    rpc ShortestPath(ShortestPathRequest) returns (ShortestPathResponse);
+
+    // Ghost Vertices
+    rpc GetGhostStats(Empty) returns (GhostStatsResponse);
+    rpc SyncGhosts(Empty) returns (GhostSyncResponse);
+}
+
+message DistributedGraphStatusResponse {
+    string status = 1;              // "ready", "initializing", "error"
+    uint64 total_nodes = 2;
+    uint64 total_edges = 3;
+    uint32 partition_count = 4;
+    uint64 ghost_vertex_count = 5;
+    string partition_strategy = 6;  // "hash", "range", "label"
+    repeated PartitionSummary partitions = 7;
+}
+
+message PartitionSummary {
+    uint32 partition_id = 1;
+    uint64 node_count = 2;
+    uint64 edge_count = 3;
+    string status = 4;              // "active", "syncing", "unavailable"
+}
+
+message GetPartitionsRequest {
+    bool include_stats = 1;
+}
+
+message PartitionsResponse {
+    repeated PartitionInfo partitions = 1;
+    string strategy = 2;
+}
+
+message PartitionRequest {
+    uint32 partition_id = 1;
+}
+
+message PartitionInfo {
+    uint32 partition_id = 1;
+    uint64 node_count = 2;
+    uint64 edge_count = 3;
+    string status = 4;
+    string hash_range_start = 5;
+    string hash_range_end = 6;
+    repeated string labels = 7;     // for label-based partitioning
+    uint64 size_bytes = 8;
+}
+
+message PartitionInfoResponse {
+    PartitionInfo partition = 1;
+    PartitionMetrics metrics = 2;
+}
+
+message PartitionMetrics {
+    uint64 reads_per_second = 1;
+    uint64 writes_per_second = 2;
+    double avg_read_latency_ms = 3;
+    double avg_write_latency_ms = 4;
+    uint64 cross_partition_queries = 5;
+}
+
+message DistributedQueryRequest {
+    string cypher = 1;
+    bytes parameters_json = 2;
+    optional uint32 max_partition_hops = 3;
+    optional uint32 timeout_ms = 4;
+}
+
+message QueryResponse {
+    bool success = 1;
+    repeated string columns = 2;
+    repeated QueryRow rows = 3;
+    uint64 duration_ms = 4;
+    uint32 partitions_queried = 5;
+    optional string error_message = 6;
+}
+
+message QueryRow {
+    bytes values_json = 1;          // JSON 직렬화된 값 배열
+}
+
+message TraverseRequest {
+    uint64 start_node = 1;
+    uint32 max_depth = 2;
+    string direction = 3;           // "outgoing", "incoming", "both"
+    repeated string edge_types = 4; // empty = all types
+    optional uint32 limit = 5;
+}
+
+message TraverseResponse {
+    bool success = 1;
+    repeated TraversalResult results = 2;
+    uint64 duration_ms = 3;
+    uint32 partitions_visited = 4;
+    optional string error_message = 5;
+}
+
+message TraversalResult {
+    uint64 node_id = 1;
+    uint32 depth = 2;
+    uint32 partition_id = 3;
+    repeated string labels = 4;
+    bytes properties_json = 5;
+}
+
+message ShortestPathRequest {
+    uint64 start_node = 1;
+    uint64 end_node = 2;
+    optional uint32 max_depth = 3;
+    repeated string edge_types = 4;
+}
+
+message ShortestPathResponse {
+    bool success = 1;
+    bool found = 2;
+    repeated uint64 path_nodes = 3;
+    repeated uint64 path_edges = 4;
+    uint32 path_length = 5;
+    uint64 duration_ms = 6;
+    uint32 partitions_visited = 7;
+    optional string error_message = 8;
+}
+
+message GhostStatsResponse {
+    uint64 total_ghosts = 1;
+    uint64 pending_sync = 2;
+    uint64 synced = 3;
+    uint64 failed = 4;
+    repeated PartitionGhostStats partition_stats = 5;
+}
+
+message PartitionGhostStats {
+    uint32 partition_id = 1;
+    uint64 ghost_count = 2;
+    uint64 pending_count = 3;
+}
+
+message GhostSyncResponse {
+    bool success = 1;
+    uint64 total = 2;
+    uint64 synced = 3;
+    uint64 failed = 4;
+    uint64 duration_ms = 5;
+}
+
+// =============================================================================
+// Distributed Vector Service
+// =============================================================================
+
+service DistributedVectorService {
+    // Status
+    rpc GetStatus(StatusRequest) returns (DistributedVectorStatusResponse);
+
+    // Shard Management
+    rpc GetShards(GetShardsRequest) returns (ShardsResponse);
+    rpc GetShardInfo(ShardRequest) returns (ShardInfoResponse);
+
+    // Search
+    rpc Search(DistributedSearchRequest) returns (SearchResponse);
+    rpc BatchSearch(BatchSearchRequest) returns (BatchSearchResponse);
+    rpc RangeSearch(RangeSearchRequest) returns (SearchResponse);
+
+    // Vector Operations
+    rpc Insert(InsertVectorRequest) returns (InsertVectorResponse);
+    rpc BatchInsert(BatchInsertRequest) returns (BatchInsertResponse);
+    rpc Delete(DeleteVectorRequest) returns (StatusResponse);
+}
+
+message DistributedVectorStatusResponse {
+    string status = 1;              // "ready", "initializing", "error"
+    uint32 dimensions = 2;
+    uint64 total_vectors = 3;
+    uint32 shard_count = 4;
+    string shard_strategy = 5;      // "hash", "range", "locality"
+    string distance_function = 6;   // "cosine", "euclidean", "dot_product"
+    repeated ShardSummary shards = 7;
+}
+
+message ShardSummary {
+    uint32 shard_id = 1;
+    uint64 vector_count = 2;
+    string status = 3;              // "active", "syncing", "unavailable"
+}
+
+message GetShardsRequest {
+    bool include_stats = 1;
+}
+
+message ShardsResponse {
+    repeated ShardInfo shards = 1;
+    string strategy = 2;
+}
+
+message ShardRequest {
+    uint32 shard_id = 1;
+}
+
+message ShardInfo {
+    uint32 shard_id = 1;
+    uint64 vector_count = 2;
+    string status = 3;
+    uint64 size_bytes = 4;
+    string hash_range_start = 5;
+    string hash_range_end = 6;
+}
+
+message ShardInfoResponse {
+    ShardInfo shard = 1;
+    ShardMetrics metrics = 2;
+}
+
+message ShardMetrics {
+    uint64 searches_per_second = 1;
+    uint64 inserts_per_second = 2;
+    double avg_search_latency_ms = 3;
+    double avg_insert_latency_ms = 4;
+    uint64 memory_usage_bytes = 5;
+}
+
+message DistributedSearchRequest {
+    repeated float query_vector = 1;
+    uint32 k = 2;
+    optional float threshold = 3;
+    optional MetadataFilter filter = 4;
+    optional bool include_vectors = 5;
+}
+
+message MetadataFilter {
+    repeated FilterCondition conditions = 1;
+    string operator = 2;            // "and", "or"
+}
+
+message FilterCondition {
+    string field = 1;
+    string op = 2;                  // "eq", "ne", "gt", "gte", "lt", "lte", "in"
+    string value = 3;
+}
+
+message SearchResponse {
+    bool success = 1;
+    repeated VectorSearchResult results = 2;
+    uint64 duration_ms = 3;
+    uint32 shards_searched = 4;
+    optional string error_message = 5;
+}
+
+message VectorSearchResult {
+    uint64 id = 1;
+    float distance = 2;
+    uint32 shard_id = 3;
+    optional bytes metadata_json = 4;
+    repeated float vector = 5;      // only if include_vectors=true
+}
+
+message BatchSearchRequest {
+    repeated BatchQuery queries = 1;
+    uint32 k = 2;
+    optional float threshold = 3;
+    optional bool include_vectors = 4;
+}
+
+message BatchQuery {
+    repeated float query_vector = 1;
+    optional MetadataFilter filter = 2;
+}
+
+message BatchSearchResponse {
+    bool success = 1;
+    repeated BatchSearchResult results = 2;
+    uint64 duration_ms = 3;
+    optional string error_message = 4;
+}
+
+message BatchSearchResult {
+    repeated VectorSearchResult results = 1;
+}
+
+message RangeSearchRequest {
+    repeated float query_vector = 1;
+    float radius = 2;
+    optional uint32 max_results = 3;
+    optional MetadataFilter filter = 4;
+}
+
+message InsertVectorRequest {
+    repeated float vector = 1;
+    optional bytes metadata_json = 2;
+}
+
+message InsertVectorResponse {
+    bool success = 1;
+    uint64 id = 2;
+    uint32 shard_id = 3;
+    optional string error_message = 4;
+}
+
+message BatchInsertRequest {
+    repeated InsertVectorRequest vectors = 1;
+}
+
+message BatchInsertResponse {
+    bool success = 1;
+    repeated uint64 ids = 2;
+    uint64 duration_ms = 3;
+    uint32 inserted = 4;
+    uint32 failed = 5;
+    optional string error_message = 6;
+}
+
+message DeleteVectorRequest {
+    uint64 id = 1;
+}
+
+// =============================================================================
+// Distributed Fulltext Service
+// =============================================================================
+
+service DistributedFulltextService {
+    // Status
+    rpc GetStatus(StatusRequest) returns (DistributedFulltextStatusResponse);
+
+    // Shard Management
+    rpc GetShards(GetFulltextShardsRequest) returns (FulltextShardsResponse);
+    rpc GetShardInfo(FulltextShardRequest) returns (FulltextShardInfoResponse);
+
+    // Search
+    rpc Search(FulltextSearchRequest) returns (FulltextSearchResponse);
+    rpc BatchSearch(BatchFulltextSearchRequest) returns (BatchFulltextSearchResponse);
+    rpc SearchWithHighlight(FulltextSearchRequest) returns (FulltextSearchResponse);
+
+    // Document Operations
+    rpc AddDocument(AddDocumentRequest) returns (AddDocumentResponse);
+    rpc BatchAddDocuments(BatchAddDocumentsRequest) returns (BatchAddDocumentsResponse);
+    rpc DeleteDocument(DeleteDocumentRequest) returns (StatusResponse);
+
+    // Index Operations
+    rpc Commit(Empty) returns (StatusResponse);
+}
+
+message DistributedFulltextStatusResponse {
+    string status = 1;              // "ready", "initializing", "error"
+    uint64 total_documents = 2;
+    uint32 shard_count = 3;
+    string shard_strategy = 4;      // "hash", "range"
+    repeated FulltextShardSummary shards = 5;
+}
+
+message FulltextShardSummary {
+    uint32 shard_id = 1;
+    uint64 document_count = 2;
+    string status = 3;              // "active", "syncing", "unavailable"
+}
+
+message GetFulltextShardsRequest {
+    bool include_stats = 1;
+}
+
+message FulltextShardsResponse {
+    repeated FulltextShardInfo shards = 1;
+    string strategy = 2;
+}
+
+message FulltextShardRequest {
+    uint32 shard_id = 1;
+}
+
+message FulltextShardInfo {
+    uint32 shard_id = 1;
+    uint64 document_count = 2;
+    string status = 3;
+    uint64 size_bytes = 4;
+}
+
+message FulltextShardInfoResponse {
+    FulltextShardInfo shard = 1;
+    FulltextShardMetrics metrics = 2;
+}
+
+message FulltextShardMetrics {
+    uint64 searches_per_second = 1;
+    uint64 inserts_per_second = 2;
+    double avg_search_latency_ms = 3;
+    double avg_insert_latency_ms = 4;
+}
+
+message FulltextSearchRequest {
+    string query = 1;
+    uint32 limit = 2;
+    optional float min_score = 3;
+}
+
+message FulltextSearchResponse {
+    bool success = 1;
+    repeated FulltextSearchResult results = 2;
+    uint64 duration_ms = 3;
+    uint32 shards_searched = 4;
+    optional string error_message = 5;
+}
+
+message FulltextSearchResult {
+    uint64 doc_id = 1;
+    float score = 2;
+    uint32 shard_id = 3;
+    optional string content = 4;
+    optional string highlight = 5;
+}
+
+message BatchFulltextSearchRequest {
+    repeated string queries = 1;
+    uint32 limit = 2;
+}
+
+message BatchFulltextSearchResponse {
+    bool success = 1;
+    repeated BatchFulltextResult results = 2;
+    uint64 duration_ms = 3;
+    optional string error_message = 4;
+}
+
+message BatchFulltextResult {
+    repeated FulltextSearchResult results = 1;
+}
+
+message AddDocumentRequest {
+    uint64 doc_id = 1;
+    string content = 2;
+    optional bytes metadata_json = 3;
+}
+
+message AddDocumentResponse {
+    bool success = 1;
+    uint32 shard_id = 2;
+    optional string error_message = 3;
+}
+
+message BatchAddDocumentsRequest {
+    repeated AddDocumentRequest documents = 1;
+}
+
+message BatchAddDocumentsResponse {
+    bool success = 1;
+    uint64 duration_ms = 2;
+    uint32 added = 3;
+    uint32 failed = 4;
+    optional string error_message = 5;
+}
+
+message DeleteDocumentRequest {
+    uint64 doc_id = 1;
+}

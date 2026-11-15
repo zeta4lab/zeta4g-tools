@@ -1,0 +1,100 @@
+# command_path	environment	scenario
+server start	base	server_lifecycle
+server stop	base	server_lifecycle
+server restart	base	server_lifecycle
+server status	base	server_lifecycle
+server logs	base	server_logs
+server console	terminal	server_console
+server config check	base	server_config
+server config show	base	server_config
+server config init	base	server_config
+server doctor	base	server_doctor
+server service install	linux-root	systemd_service
+server service uninstall	linux-root	systemd_service
+server service status	linux-root	systemd_service
+server init	base	server_init
+cluster init	ha	cluster_lifecycle
+cluster start	ha	cluster_lifecycle
+cluster stop	ha	cluster_lifecycle
+cluster restart	ha	cluster_lifecycle
+cluster status	ha	cluster_lifecycle
+cluster info	ha	cluster_rpc
+cluster nodes	ha	cluster_rpc
+cluster add-learner	ha	cluster_membership
+cluster membership	ha	cluster_membership
+cluster membership-change	ha	cluster_membership
+cluster promote-learner	ha	cluster_membership
+cluster remove-member	ha	cluster_membership
+cluster transfer-leader	ha	cluster_membership
+cluster rebalance	ha	cluster_rebalance
+cluster health	ha	cluster_rpc
+cluster raft	ha	cluster_rpc
+shell	base	cypher_shell
+admin dump	base	admin_dump_load
+admin load	base	admin_dump_load
+admin set-initial-password	base	admin_users
+admin show-config	base	admin_read
+admin version	base	admin_read
+admin databases	base	admin_databases
+admin create-database	base	admin_databases
+admin drop-database	base	admin_databases
+admin drop-fulltext-index	base	admin_indexes
+admin database-status	base	admin_databases
+admin start-database	base	admin_databases
+admin stop-database	base	admin_databases
+admin status	base	admin_read
+admin users	base	admin_users
+admin create-user	base	admin_users
+admin delete-user	base	admin_users
+admin change-role	base	admin_users
+admin api-key list	base	credential_lifecycle
+admin api-key create	base	credential_lifecycle
+admin api-key rotate	base	credential_lifecycle
+admin api-key revoke	base	credential_lifecycle
+admin session list	base	credential_lifecycle
+admin session revoke	base	credential_lifecycle
+admin signing-key list	base	credential_lifecycle
+admin signing-key compromise	base	credential_lifecycle
+admin import	base	admin_import_export
+admin export	base	admin_import_export
+ontology status	base	ontology_read
+ontology list	base	ontology_read
+ontology create	base	ontology_crud
+ontology get	base	ontology_crud
+ontology delete	base	ontology_crud
+ontology schema	base	ontology_schema
+ontology schema2cypher	base	ontology_schema
+ontology validate	base	ontology_validation
+ontology validate-cypher	base	ontology_validation
+ontology resolve	base	ontology_reasoning
+ontology infer	base	ontology_reasoning
+ontology import	base	ontology_import_export
+ontology export	base	ontology_import_export
+ontology graph2cypher	base	ontology_conversion
+ontology cypher2graph	base	ontology_conversion
+ontology diff	base	ontology_merge
+ontology merge	base	ontology_merge
+ontology evolve split-labels	base	ontology_evolution
+ontology evolve merge-labels	base	ontology_evolution
+ontology evolve split-relations	base	ontology_evolution
+ontology evolve add-property	base	ontology_evolution
+ontology evolve preview	base	ontology_evolution
+search vector	base-ingest	search_generation
+search fulltext	base-ingest	search_generation
+compute status	gx	compute_read
+compute health	gx	compute_read
+compute jobs	gx	compute_lifecycle
+compute submit pregel	gx	compute_lifecycle
+compute cancel	gx	compute_lifecycle
+compute info	gx	compute_lifecycle
+compute workers	gx	compute_read
+compute algorithms	gx	compute_read
+completion	local	completion_output
+version	local	version_output
+# credential lifecycle
+auth login	base	auth_lifecycle
+auth refresh	base	auth_lifecycle
+auth logout	base	auth_lifecycle
+auth whoami	base	auth_lifecycle
+auth sessions	base	auth_lifecycle
+auth revoke-session	base	auth_lifecycle

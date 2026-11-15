@@ -1,0 +1,22 @@
+[package]
+publish = false
+name = "zeta4g-authorization"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+description = "Canonical authorization decisions and protocol surface inventory for Zeta4G"
+license = "Apache-2.0"
+repository.workspace = true
+
+[dependencies]
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+zeta4g-audit = { path = "../zeta4g-audit" }
+zeta4g-common = { path = "../zeta4g-common" }
+
+[lints]
+workspace = true
