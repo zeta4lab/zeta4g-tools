@@ -4,9 +4,27 @@ Zeta4G client tools and protocol contracts are available under Apache-2.0.
 They connect to a separately installed Zeta4G server over Bolt, HTTPS,
 and gRPC.
 
-The server engine is maintained privately and distributed as binaries.
-Contact zeta4lab@gmail.com to register for a free server license. Client
-tools themselves require no registration.
+## Server license and hosted services
+
+The [Apache-2.0 license](LICENSE) covers the client tools and protocol
+contracts in this repository. Using these tools requires no registration.
+They grant no rights to run or offer the separately distributed server.
+
+Zeta4G server v1.0.0 ships under the [Registered Use License 1.2](https://github.com/zeta4lab/zeta4g-releases/blob/main/licenses/Registered-Use-1.2.txt).
+It requires registration and grants use for the registered user's own personal
+or business purposes. For third-party hosting or service provision, obtain
+separate written permission from the copyright owner.
+
+Server builds distributed under license 1.3 will expressly prohibit offering
+Zeta4G to third parties as SaaS, hosting, a managed service or a cloud service
+without separate written permission, whether paid or free. Personal or internal
+organizational use on infrastructure you control, including remote or cloud
+infrastructure, remains permitted subject to the applicable registration terms.
+Earlier grants and separately licensed components retain their original terms.
+
+For Base v1.0.0, use `z4g setup` on the server host to obtain the signed
+license. Check v2 registration with `z4g setup --status`. See the
+[installation guide](https://github.com/zeta4lab/homebrew-tap).
 
 ## Build
 
